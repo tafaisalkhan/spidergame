@@ -146,7 +146,8 @@ func setup(texture: Texture2D, web_points: Array[Vector2], escape_route: Array[i
 	glue_remaining = hold_time
 	stuck = true
 	release_flash = 0.0
-	position = points[route[0]]
+	if not route.is_empty() and route[0] >= 0 and route[0] < points.size():
+		position = points[route[0]]
 	sprite = Sprite2D.new()
 	if texture is AtlasTexture:
 		texture = ImageTexture.create_from_image(texture.get_image())

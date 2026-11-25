@@ -16,6 +16,7 @@ var rival_next_level := 1
 var rival_levels := false
 var bugs_mode := false
 var daily_mode := false
+var returning_from_gameplay := false
 
 func _ready() -> void:
 	load_progress()
@@ -114,6 +115,7 @@ func show_scene(path: String) -> void:
 	get_tree().change_scene_to_file(path)
 
 func start_first_hunt(as_bugs := false) -> void:
+	returning_from_gameplay = true
 	daily_mode = false
 	if get_tree().has_meta("first_hunt_daily_mode"):
 		get_tree().remove_meta("first_hunt_daily_mode")
@@ -135,6 +137,7 @@ func start_bugs_mode() -> void:
 	start_first_hunt(true)
 
 func start_rival_levels() -> void:
+	returning_from_gameplay = true
 	daily_mode = false
 	if get_tree().has_meta("first_hunt_daily_mode"):
 		get_tree().remove_meta("first_hunt_daily_mode")
@@ -152,6 +155,7 @@ func start_rival_levels() -> void:
 	show_scene("res://scenes/first_hunt.tscn")
 
 func start_daily_challenge() -> void:
+	returning_from_gameplay = true
 	var daily := get_node("/root/DailyChallenge")
 	if not daily.start_today():
 		return

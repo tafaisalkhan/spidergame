@@ -46,11 +46,13 @@ func build_shell(heading_text: String) -> void:
 	title.position = Vector2(70, 55)
 	title.size = Vector2(1780, 160)
 	design.add_child(title)
-	var heading := make_label(heading_text, 48, Color(0.86, 1.0, 0.78))
-	heading.add_theme_font_override("font", GameFont.title_font())
-	heading.position = Vector2(85, 245)
-	heading.size = Vector2(830, 75)
-	design.add_child(heading)
+	if not heading_text.is_empty():
+		var heading := make_label(heading_text, 48, Color(0.86, 1.0, 0.78))
+		heading.add_theme_font_override("font", GameFont.title_font())
+		heading.position = Vector2(85, 245)
+		heading.size = Vector2(830, 75)
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		design.add_child(heading)
 	status_label = make_label("", 32, Color(1.0, 0.86, 0.52))
 	status_label.position = Vector2(810, 880)
 	status_label.size = Vector2(1000, 100)
@@ -68,10 +70,10 @@ func make_label(value: String, font_size: int, color: Color) -> Label:
 	label.add_theme_constant_override("outline_size", 7)
 	label.add_theme_color_override("font_shadow_color", Color(0.005, 0.025, 0.02, 0.85))
 	label.add_theme_constant_override("shadow_offset_y", 5)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return label
 
-func make_button(value: String, at: Vector2, height := 132.0, _icon: Texture2D = STAR) -> Button:
+func make_button(value: String, at: Vector2, height := 132.0, _icon: Texture2D = null) -> Button:
 	var button := Button.new()
 	button.text = value
 	button.position = at

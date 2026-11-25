@@ -2,161 +2,182 @@ extends "res://scripts/ui/MenuScreenBase.gd"
 
 const BACK_ICON = preload("res://assets/ui/menu_back.svg")
 const COIN_SOUND = preload("res://assets/sound/coin_sound.wav")
-const POWER_ICONS = [
-	preload("res://assets/ui/power_cut.svg"),
-	preload("res://assets/ui/power_web.svg"),
-	preload("res://assets/ui/power_speed.svg"),
-	preload("res://assets/ui/power_freeze.svg"),
-	preload("res://assets/ui/hud_clock.svg"),
-	preload("res://assets/ui/power_cloak.svg")
-]
 
-var coins := 0
 var coin_label: Label
-var reward_button: Button
-var coin_purchase_button: Button
-var power_buttons: Array[Button] = []
+var pack_cards: Array[PanelContainer] = []
 
 func screen_title() -> String:
-	return "POWERUP STORE"
+	return ""
 
 func build_content() -> void:
-	var hub := get_node("/root/SignalHub")
-	hub.coins_changed.connect(refresh_from_manager.unbind(1))
-	coin_label = make_label("", 42, Color(1.0, 0.86, 0.45))
-	coin_label.position = Vector2(1430, 325)
-	coin_label.size = Vector2(200, 50)
-	coin_label.z_index = 1
-	design.add_child(coin_label)
+	var hub := get_node_or_null("/root/SignalHub")
+	if hub and hub.has_signal("coins_changed"):
+		hub.coins_changed.connect(refresh_wallet.unbind(1))
+
+	# Wallet display
+	var wallet_panel := PanelContainer.new()
+	wallet_panel.position = Vector2(1440, 230)
+	wallet_panel.size = Vector2(320, 70)
+	var ws := StyleBoxFlat.new()
+	ws.bg_color = Color(0.08, 0.18, 0.12, 0.95)
+	ws.border_color = Color("ffd166")
+	ws.set_border_width_all(2)
+	ws.border_width_bottom = 4
+	ws.set_corner_radius_all(14)
+	wallet_panel.add_theme_stylebox_override("panel", ws)
+	design.add_child(wallet_panel)
+
+	var w_hbox := HBoxContainer.new()
+	w_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	w_hbox.add_theme_constant_override("separation", 12)
+	wallet_panel.add_child(w_hbox)
+
 	var coin_icon := TextureRect.new()
 	coin_icon.texture = COIN
 	coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	coin_icon.position = Vector2(1360, 320)
-	coin_icon.size = Vector2(66, 66)
-	coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	design.add_child(coin_icon)
-	var manager := get_node("/root/GameManager")
-	var powers_title := make_label("CHOOSE A POWERUP  •  1 CHARGE COSTS 5 COINS", 34, Color(0.86, 1.0, 0.78))
-	powers_title.position = Vector2(70, 340)
-	powers_title.size = Vector2(1120, 65)
-	design.add_child(powers_title)
-	var power_names := ["CUT WEB", "CREATE WEB", "SPEED", "FREEZE", "TIMER", "INVISIBLE"]
-	for i in manager.POWER_KEYS.size():
-		var button := make_button("", Vector2(70 + (i % 3) * 600, 435 + (i / 3) * 160), 130.0)
-		button.name = "PowerPurchase%d" % i
-		button.size.x = 550.0
-		button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		button.add_theme_font_size_override("font_size", 27)
-		button.pressed.connect(buy_power.bind(manager.POWER_KEYS[i]))
-		button.set_meta("power_name", power_names[i])
-		var icon := TextureRect.new()
-		icon.texture = POWER_ICONS[i]
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.position = Vector2(10, 16)
-		icon.size = Vector2(94, 94)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(icon)
-		power_buttons.append(button)
-	refresh_from_manager()
-	reward_button = make_button("WATCH AD: +5 COINS", Vector2(70, 810), 100.0, COIN)
-	reward_button.size.x = 790.0
-	reward_button.add_theme_font_size_override("font_size", 32)
-	reward_button.pressed.connect(watch_rewarded_ad)
-	coin_purchase_button = make_button("", Vector2(930, 810), 100.0, COIN)
-	coin_purchase_button.size.x = 790.0
-	coin_purchase_button.add_theme_font_size_override("font_size", 34)
-	coin_purchase_button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.22, 0.16, 0.04, 0.94)
-	box.border_color = Color(1.0, 0.79, 0.25)
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(18)
-	coin_purchase_button.add_theme_stylebox_override("normal", box)
-	coin_purchase_button.add_theme_stylebox_override("hover", box)
-	coin_purchase_button.add_theme_stylebox_override("pressed", box)
-	var coin_box_icon := TextureRect.new()
-	coin_box_icon.texture = COIN
-	coin_box_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	coin_box_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	coin_box_icon.position = Vector2(10, 12)
-	coin_box_icon.size = Vector2(78, 76)
-	coin_box_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coin_purchase_button.add_child(coin_box_icon)
-	coin_purchase_button.pressed.connect(buy_coin_box)
-	var billing := get_node("/root/BillingManager")
-	billing.coin_price_changed.connect(update_coin_purchase_button.unbind(1))
-	billing.coin_purchase_changed.connect(on_coin_purchase_owned.unbind(1))
-	billing.billing_failed.connect(show_coin_purchase_error)
-	update_coin_purchase_button()
-	var ads := get_node("/root/AdsManager")
-	ads.rewarded_ready_changed.connect(update_reward_button.unbind(1))
-	ads.reward_granted.connect(on_reward_granted)
-	ads.ad_load_failed.connect(on_ad_load_failed)
-	update_reward_button()
-	status_label.position = Vector2(70, 950)
-	status_label.size = Vector2(1280, 70)
-	status_label.text = "Buy one power charge for 5 coins."
-	var back_button := make_button("BACK", Vector2(1450, 935), 100.0, BACK_ICON)
-	back_button.size.x = 300.0
-	back_button.pressed.connect(open_scene.bind("res://scenes/main_menu.tscn"))
+	coin_icon.custom_minimum_size = Vector2(46, 46)
+	w_hbox.add_child(coin_icon)
 
-func refresh_from_manager() -> void:
-	var manager := get_node("/root/GameManager")
-	coins = manager.coins
-	coin_label.text = "%d" % coins
-	for i in power_buttons.size():
-		var key: String = manager.POWER_KEYS[i]
-		power_buttons[i].text = "%s  +1\nOWNED: %d" % [power_buttons[i].get_meta("power_name"), manager.power_stock[key]]
-		power_buttons[i].disabled = coins < manager.POWER_COST
+	coin_label = make_label("0", 32, Color(1.0, 0.92, 0.40))
+	w_hbox.add_child(coin_label)
 
-func buy_power(key: String) -> void:
-	var manager := get_node("/root/GameManager")
-	if manager.purchase_power(key):
-		status_label.text = "+1 %s CHARGE PURCHASED" % key.to_upper()
-	else:
-		status_label.text = "Need 5 coins. Complete a level or watch an ad."
+	var sub_title := make_label("PURCHASE COIN PACKS TO REFILL POWERUPS & RETRIES", 30, Color(0.86, 1.0, 0.78))
+	sub_title.position = Vector2(100, 240)
+	sub_title.size = Vector2(1200, 50)
+	design.add_child(sub_title)
 
-func update_coin_purchase_button() -> void:
-	var billing := get_node("/root/BillingManager")
-	coin_purchase_button.text = "100 COINS  OWNED" if billing.coin_purchase_owned else "100 COINS  %s" % billing.coin_displayed_price
-	coin_purchase_button.disabled = billing.coin_purchase_owned or billing.plugin == null
+	# 3 Coin Packs Container
+	var packs_container := HBoxContainer.new()
+	packs_container.position = Vector2(100, 360)
+	packs_container.size = Vector2(1720, 480)
+	packs_container.alignment = BoxContainer.ALIGNMENT_CENTER
+	packs_container.add_theme_constant_override("separation", 50)
+	design.add_child(packs_container)
 
-func buy_coin_box() -> void:
-	if get_node("/root/BillingManager").purchase_coins():
-		status_label.text = "Opening Google Play purchase for 100 coins..."
+	var packs := [
+		{"sku": "coins_1000", "title": "BAG OF COINS", "coins": "1,000", "price": "$0.99", "color": Color("27ae60")},
+		{"sku": "coins_2000", "title": "CHEST OF COINS", "coins": "2,000", "price": "$1.29", "color": Color("2980b9")},
+		{"sku": "coins_3000", "title": "VAULT OF COINS", "coins": "3,000", "price": "$1.99", "color": Color("8e44ad")}
+	]
 
-func on_coin_purchase_owned() -> void:
-	update_coin_purchase_button()
-	status_label.text = "100 COINS ADDED TO YOUR BALANCE"
+	for p in packs:
+		var card := _create_pack_card(p)
+		packs_container.add_child(card)
+
+	var billing := get_node_or_null("/root/BillingManager")
+	if billing:
+		billing.coin_purchase_changed.connect(_on_coin_pack_purchased)
+		billing.billing_failed.connect(_on_billing_failed)
+
+	refresh_wallet()
+
+	# Bottom Back button
+	var back_btn := Button.new()
+	back_btn.text = "BACK"
+	back_btn.position = Vector2(810, 910)
+	back_btn.size = Vector2(300, 80)
+	back_btn.add_theme_font_override("font", GameFont.title_font())
+	back_btn.add_theme_font_size_override("font_size", 34)
+	back_btn.add_theme_color_override("font_color", Color.WHITE)
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.18, 0.28, 0.22)
+	bs.border_color = Color(0.28, 0.42, 0.32)
+	bs.set_border_width_all(3)
+	bs.border_width_bottom = 6
+	bs.set_corner_radius_all(16)
+	var bh := bs.duplicate()
+	bh.bg_color = Color(0.24, 0.38, 0.28)
+	back_btn.add_theme_stylebox_override("normal", bs)
+	back_btn.add_theme_stylebox_override("hover", bh)
+	back_btn.add_theme_stylebox_override("pressed", bh)
+	back_btn.pressed.connect(open_scene.bind("res://scenes/main_menu.tscn"))
+	design.add_child(back_btn)
+
+func _create_pack_card(pack: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(480, 480)
+	var cs := StyleBoxFlat.new()
+	cs.bg_color = Color(0.08, 0.16, 0.12, 0.96)
+	cs.border_color = pack["color"]
+	cs.set_border_width_all(4)
+	cs.border_width_bottom = 8
+	cs.set_corner_radius_all(24)
+	cs.content_margin_left = 32
+	cs.content_margin_right = 32
+	cs.content_margin_top = 36
+	cs.content_margin_bottom = 36
+	card.add_theme_stylebox_override("panel", cs)
+
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 24)
+	card.add_child(vbox)
+
+	var title := Label.new()
+	title.text = pack["title"]
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", GameFont.title_font())
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color("ffd166"))
+	vbox.add_child(title)
+
+	var icon := TextureRect.new()
+	icon.texture = COIN
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(130, 130)
+	vbox.add_child(icon)
+
+	var amount := Label.new()
+	amount.text = "%s COINS" % pack["coins"]
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amount.add_theme_font_override("font", GameFont.title_font())
+	amount.add_theme_font_size_override("font_size", 38)
+	amount.add_theme_color_override("font_color", Color.WHITE)
+	vbox.add_child(amount)
+
+	var buy_btn := Button.new()
+	buy_btn.text = pack["price"]
+	buy_btn.custom_minimum_size = Vector2(360, 76)
+	buy_btn.add_theme_font_override("font", GameFont.title_font())
+	buy_btn.add_theme_font_size_override("font_size", 30)
+	buy_btn.add_theme_color_override("font_color", Color.WHITE)
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = pack["color"]
+	bs.border_color = pack["color"].darkened(0.2)
+	bs.set_border_width_all(3)
+	bs.border_width_bottom = 6
+	bs.set_corner_radius_all(18)
+	var bh := bs.duplicate()
+	bh.bg_color = pack["color"].lightened(0.12)
+	buy_btn.add_theme_stylebox_override("normal", bs)
+	buy_btn.add_theme_stylebox_override("hover", bh)
+	buy_btn.add_theme_stylebox_override("pressed", bh)
+
+	var sku: String = pack["sku"]
+	buy_btn.pressed.connect(func():
+		var b := get_node_or_null("/root/BillingManager")
+		if b and b.has_method("purchase_coin_pack"):
+			b.purchase_coin_pack(sku)
+	)
+	vbox.add_child(buy_btn)
+
+	return card
+
+func refresh_wallet() -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and coin_label:
+		coin_label.text = "%d" % gm.coins
+
+func _on_coin_pack_purchased(sku: String, amount: int) -> void:
+	refresh_wallet()
+	status_label.text = "+%d COINS PURCHASED SUCCESSFULLY! ✓" % amount
 	var sound := AudioStreamPlayer.new()
 	sound.stream = COIN_SOUND
 	sound.finished.connect(sound.queue_free)
 	add_child(sound)
 	sound.play()
 
-func show_coin_purchase_error(message: String) -> void:
+func _on_billing_failed(message: String) -> void:
 	status_label.text = message
-
-func update_reward_button() -> void:
-	reward_button.disabled = false
-	reward_button.text = "WATCH AD: +5 COINS" if get_node("/root/AdsManager").is_rewarded_ready() else "AD LOADING..."
-
-func on_ad_load_failed(format: String, _reason: String) -> void:
-	if format == "rewarded":
-		status_label.text = "Rewarded ad unavailable. Check connection and try again."
-
-func watch_rewarded_ad() -> void:
-	if get_node("/root/AdsManager").show_rewarded_coins():
-		status_label.text = "Finish the ad to earn 5 coins."
-	else:
-		status_label.text = "Rewarded ad is loading."
-
-func on_reward_granted(amount: int) -> void:
-	var sound := AudioStreamPlayer.new()
-	sound.stream = COIN_SOUND
-	sound.finished.connect(sound.queue_free)
-	add_child(sound)
-	sound.play()
-	status_label.text = "+%d COINS EARNED" % amount

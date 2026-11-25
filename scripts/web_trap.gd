@@ -166,8 +166,10 @@ var power_toggle_button: Button
 var power_toggle_icon: TextureRect
 var bugs_item_rail: Panel
 var bugs_pause_button: Button
+var bugs_pause_layer: CanvasLayer
 var bugs_pause_dimmer: ColorRect
-var bugs_pause_panel: PanelContainer
+var bugs_pause_design: Control
+var bugs_pause_panel: Control
 var bugs_paused := false
 var powers_expanded := true
 var cloak_charges := 2
@@ -242,8 +244,6 @@ var weave_button: Button
 var cancel_button: Button
 var boost_button: Button
 var timer_button: Button
-var bugs_zoom_in_button: Button
-var bugs_zoom_out_button: Button
 var bugs_focus_button: Button
 var stun_button: Button
 var last_cut_msec := 0
@@ -260,7 +260,12 @@ var finished := false
 var winner := 0
 var status_label: Label
 var instruction_label: Label
-var result_panel: TextureRect
+var result_layer: CanvasLayer
+var result_design: Control
+var result_panel: Control
+var result_card: PanelContainer
+var result_reward_badge: PanelContainer
+var result_coin_icon: TextureRect
 var result_dimmer: ColorRect
 var result_level: Label
 var result_stars: HBoxContainer
@@ -806,16 +811,6 @@ func build_scene() -> void:
 		add_power_reward_icon(timer_button, "timer")
 		for item_button in ([timer_button, boost_button, weave_button] if bugs_mode else [cut_button, weave_button, timer_button, stun_button, boost_button]):
 			style_bugs_item_button(item_button)
-		bugs_zoom_in_button = make_power_button(root, Vector2.ZERO, "+")
-		bugs_zoom_out_button = make_power_button(root, Vector2.ZERO, "-")
-		for zoom_button in [bugs_zoom_in_button, bugs_zoom_out_button]:
-			zoom_button.size = Vector2(110, 86)
-			zoom_button.add_theme_font_size_override("font_size", 58)
-			style_bugs_item_button(zoom_button)
-		bugs_zoom_in_button.tooltip_text = "Zoom in"
-		bugs_zoom_out_button.tooltip_text = "Zoom out"
-		bugs_zoom_in_button.pressed.connect(change_camera_zoom.bind(CAMERA_ZOOM_STEP))
-		bugs_zoom_out_button.pressed.connect(change_camera_zoom.bind(-CAMERA_ZOOM_STEP))
 		bugs_focus_button = make_power_button(root, Vector2.ZERO, "FOCUS")
 		bugs_focus_button.size = Vector2(110, 86)
 		bugs_focus_button.add_theme_font_size_override("font_size", 26)
@@ -824,6 +819,7 @@ func build_scene() -> void:
 		bugs_focus_button.pressed.connect(reset_camera_to_player)
 		bugs_pause_button = make_power_button(root, Vector2.ZERO, "PAUSE", BUGS_PAUSE_ICON)
 		bugs_pause_button.name = "BugsPauseButton"
+		bugs_pause_button.process_mode = Node.PROCESS_MODE_ALWAYS
 		style_bugs_item_button(bugs_pause_button)
 		bugs_pause_button.pressed.connect(toggle_bugs_pause)
 	build_shop_ui(root)
@@ -850,123 +846,194 @@ func build_scene() -> void:
 	threat_warning_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	warning_column.add_child(threat_warning_note)
 
+	# Result Popup Layer & Card (Cohesive Arcade Style)
+	result_layer = CanvasLayer.new()
+	result_layer.name = "ResultLayer"
+	result_layer.layer = 120
+	result_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	result_layer.hide()
+	add_child(result_layer)
+
 	result_dimmer = ColorRect.new()
+	result_dimmer.name = "ResultDimmer"
 	result_dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	result_dimmer.color = Color(0.01, 0.035, 0.025, 0.72)
-	result_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	result_dimmer.visible = false
-	result_dimmer.z_index = 100
-	ui_root.add_child(result_dimmer)
-	result_panel = TextureRect.new()
-	result_panel.texture = RESULT_VICTORY
-	result_panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	result_panel.stretch_mode = TextureRect.STRETCH_SCALE
-	result_panel.position = Vector2(530, -40)
-	result_panel.size = Vector2(860, 1180)
-	result_panel.pivot_offset = result_panel.size * 0.5
-	result_panel.z_index = 101
-	result_panel.visible = false
-	root.add_child(result_panel)
-	result_level = make_label("LEVEL %d" % intro_level, 42, Color.WHITE)
-	result_level.position = Vector2(130, 82)
-	result_level.size = Vector2(600, 65)
-	result_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_level.add_theme_color_override("font_shadow_color", Color(0.15, 0.08, 0.02, 0.9))
-	result_level.add_theme_constant_override("shadow_offset_x", 3)
-	result_level.add_theme_constant_override("shadow_offset_y", 3)
-	result_panel.add_child(result_level)
-	result_title = make_label("LEVEL COMPLETE!", 55, Color(0.23, 0.34, 0.11))
-	result_title.position = Vector2(95, 300)
-	result_title.size = Vector2(670, 85)
+	result_dimmer.color = Color(0.01, 0.05, 0.04, 0.78)
+	result_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
+	result_dimmer.process_mode = Node.PROCESS_MODE_ALWAYS
+	result_layer.add_child(result_dimmer)
+
+	result_design = Control.new()
+	result_design.name = "ResultDesign"
+	result_design.size = DESIGN_SIZE
+	result_design.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result_design.process_mode = Node.PROCESS_MODE_ALWAYS
+	result_layer.add_child(result_design)
+
+	var popup_size := Vector2(700, 580)
+	result_panel = Control.new()
+	result_panel.name = "ResultPanel"
+	result_panel.size = popup_size
+	result_panel.custom_minimum_size = popup_size
+	result_panel.position = Vector2((DESIGN_SIZE.x - popup_size.x) * 0.5, (DESIGN_SIZE.y - popup_size.y) * 0.5)
+	result_panel.pivot_offset = popup_size * 0.5
+	result_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	result_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	result_design.add_child(result_panel)
+
+	result_card = PanelContainer.new()
+	result_card.name = "ResultCard"
+	result_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	result_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	var init_card_style := StyleBoxFlat.new()
+	init_card_style.bg_color = Color(0.07, 0.15, 0.11, 0.98)
+	init_card_style.border_color = Color("2ecc71")
+	init_card_style.set_border_width_all(4)
+	init_card_style.border_width_bottom = 8
+	init_card_style.set_corner_radius_all(24)
+	result_card.add_theme_stylebox_override("panel", init_card_style)
+	result_panel.add_child(result_card)
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_PASS
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_right", 36)
+	margin.add_theme_constant_override("margin_top", 26)
+	margin.add_theme_constant_override("margin_bottom", 26)
+	result_card.add_child(margin)
+
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_PASS
+	col.add_theme_constant_override("separation", 14)
+	margin.add_child(col)
+
+	# 1. Level pill badge
+	var pill_panel := PanelContainer.new()
+	pill_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var pill_style := StyleBoxFlat.new()
+	pill_style.bg_color = Color(0.05, 0.12, 0.08, 0.95)
+	pill_style.border_color = Color("38b000")
+	pill_style.set_border_width_all(2)
+	pill_style.set_corner_radius_all(12)
+	pill_style.content_margin_left = 18
+	pill_style.content_margin_right = 18
+	pill_style.content_margin_top = 4
+	pill_style.content_margin_bottom = 4
+	pill_panel.add_theme_stylebox_override("panel", pill_style)
+	col.add_child(pill_panel)
+
+	result_level = Label.new()
+	result_level.text = "LEVEL %d" % intro_level
+	result_level.add_theme_font_override("font", GameFont.title_font())
+	result_level.add_theme_font_size_override("font_size", 20)
+	result_level.add_theme_color_override("font_color", Color("ffd166"))
+	pill_panel.add_child(result_level)
+
+	# 2. Main Title
+	result_title = Label.new()
+	result_title.text = "LEVEL COMPLETE!"
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_panel.add_child(result_title)
+	result_title.add_theme_font_override("font", GameFont.title_font())
+	result_title.add_theme_font_size_override("font_size", 42)
+	result_title.add_theme_color_override("font_color", Color("ffd166"))
+	result_title.add_theme_color_override("font_outline_color", Color("0b2b11"))
+	result_title.add_theme_constant_override("outline_size", 6)
+	col.add_child(result_title)
+
 	result_stars = HBoxContainer.new()
-	result_stars.position = Vector2(238, 400)
-	result_stars.size = Vector2(384, 118)
-	result_stars.add_theme_constant_override("separation", 12)
-	result_stars.alignment = BoxContainer.ALIGNMENT_CENTER
-	result_panel.add_child(result_stars)
-	for i in 3:
-		var slot := Control.new()
-		slot.custom_minimum_size = Vector2(112, 112)
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		result_stars.add_child(slot)
-		var star := TextureRect.new()
-		star.texture = RESULT_STAR
-		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		star.size = Vector2(112, 112)
-		star.pivot_offset = Vector2(56, 56)
-		slot.add_child(star)
-	result_reward = make_label("+10 COINS", 40, Color(0.40, 0.22, 0.045))
-	result_reward.position = Vector2(100, 540)
-	result_reward.size = Vector2(660, 65)
-	result_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_panel.add_child(result_reward)
-	result_note = make_label("You caught every trapped bug.", 30, Color(0.25, 0.31, 0.18))
-	result_note.position = Vector2(150, 645)
-	result_note.size = Vector2(560, 105)
+	result_stars.visible = false
+	col.add_child(result_stars)
+
+	# 3. Note / Summary
+	result_note = Label.new()
+	result_note.text = "You caught every trapped bug."
 	result_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result_panel.add_child(result_note)
+	result_note.add_theme_font_size_override("font_size", 20)
+	result_note.add_theme_color_override("font_color", Color("d8f3dc"))
+	col.add_child(result_note)
+
+	# 4. Reward Display Badge
+	result_reward_badge = PanelContainer.new()
+	result_reward_badge.custom_minimum_size = Vector2(460, 56)
+	result_reward_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var rw_style := StyleBoxFlat.new()
+	rw_style.bg_color = Color(0.05, 0.18, 0.11, 0.92)
+	rw_style.border_color = Color("2ecc71")
+	rw_style.set_border_width_all(2)
+	rw_style.set_corner_radius_all(14)
+	rw_style.content_margin_left = 20
+	rw_style.content_margin_right = 20
+	result_reward_badge.add_theme_stylebox_override("panel", rw_style)
+	col.add_child(result_reward_badge)
+
+	var rw_hbox := HBoxContainer.new()
+	rw_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	rw_hbox.add_theme_constant_override("separation", 10)
+	result_reward_badge.add_child(rw_hbox)
+
+	result_coin_icon = TextureRect.new()
+	result_coin_icon.texture = REWARD_COIN
+	result_coin_icon.custom_minimum_size = Vector2(36, 36)
+	result_coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	result_coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rw_hbox.add_child(result_coin_icon)
+
+	result_reward = Label.new()
+	result_reward.text = "+20 COINS"
+	result_reward.add_theme_font_override("font", GameFont.title_font())
+	result_reward.add_theme_font_size_override("font_size", 28)
+	result_reward.add_theme_color_override("font_color", Color("ffd166"))
+	result_reward.add_theme_color_override("font_outline_color", Color("1b2a0c"))
+	result_reward.add_theme_constant_override("outline_size", 4)
+	rw_hbox.add_child(result_reward)
+
+	# 5. Rewarded Ad Button
 	result_reward_ad_button = Button.new()
 	result_reward_ad_button.name = "ResultRewardAdButton"
 	result_reward_ad_button.text = "WATCH AD  +5 COINS"
-	result_reward_ad_button.position = Vector2(250, 758)
-	result_reward_ad_button.size = Vector2(360, 78)
-	result_reward_ad_button.add_theme_font_size_override("font_size", 29)
-	result_reward_ad_button.add_theme_font_override("font", GameFont.title_font())
-	style_result_action(result_reward_ad_button)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-		result_reward_ad_button.add_theme_color_override(state, Color.WHITE)
+	result_reward_ad_button.custom_minimum_size = Vector2(460, 60)
+	result_reward_ad_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	style_arcade_button(result_reward_ad_button, Color("f39c12"), Color("d68910"), 60.0)
 	result_reward_ad_button.pressed.connect(request_result_reward)
-	result_panel.add_child(result_reward_ad_button)
+	result_reward_ad_button.visible = false
+	col.add_child(result_reward_ad_button)
+
 	var result_ads := get_node("/root/AdsManager")
 	result_ads.rewarded_ready_changed.connect(update_result_reward_ad_button.unbind(1))
 	result_ads.reward_granted.connect(on_result_reward_granted)
 	update_result_reward_ad_button()
+
+	# 6. Action Buttons Row (HBox)
+	var actions_row := HBoxContainer.new()
+	actions_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions_row.add_theme_constant_override("separation", 14)
+	col.add_child(actions_row)
+
+	next_button = Button.new()
+	next_button.name = "NextLevelButton"
+	next_button.text = "NEXT LEVEL"
+	next_button.custom_minimum_size = Vector2(210, 66)
+	style_arcade_button(next_button, Color("2ecc71"), Color("1e824c"), 66.0)
+	next_button.pressed.connect(advance_intro_level)
+	actions_row.add_child(next_button)
+
 	retry_button = Button.new()
 	retry_button.name = "RetryButton"
-	retry_button.text = ""
-	retry_button.tooltip_text = "Replay level"
-	retry_button.icon = RESULT_RETRY_ICON
-	retry_button.position = Vector2(285, 870)
-	retry_button.size = Vector2(110, 96)
-	retry_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	retry_button.add_theme_font_size_override("font_size", 34)
-	retry_button.add_theme_font_override("font", GameFont.display_font())
-	style_result_action(retry_button)
+	retry_button.text = "RETRY"
+	retry_button.custom_minimum_size = Vector2(150, 66)
+	style_arcade_button(retry_button, Color("f39c12"), Color("d68910"), 66.0)
 	retry_button.pressed.connect(restart)
-	result_panel.add_child(retry_button)
-	if intro_mode and not daily_mode:
-		next_button = Button.new()
-		next_button.name = "NextLevelButton"
-		next_button.text = ""
-		next_button.tooltip_text = "Next level"
-		next_button.icon = RESULT_NEXT_ICON
-		next_button.position = Vector2(375, 870)
-		next_button.size = Vector2(110, 96)
-		next_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		next_button.add_theme_font_size_override("font_size", 27)
-		next_button.add_theme_font_override("font", GameFont.display_font())
-		style_result_action(next_button)
-		next_button.pressed.connect(advance_intro_level)
-		result_panel.add_child(next_button)
+	actions_row.add_child(retry_button)
+
 	result_menu_button = Button.new()
 	result_menu_button.name = "ResultMainMenuButton"
-	result_menu_button.text = ""
-	result_menu_button.tooltip_text = "Main menu"
-	result_menu_button.icon = RESULT_HOME_ICON
-	result_menu_button.position = Vector2(465, 870)
-	result_menu_button.size = Vector2(110, 96)
-	result_menu_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_menu_button.add_theme_font_size_override("font_size", 31)
-	result_menu_button.add_theme_font_override("font", GameFont.display_font())
-	style_result_action(result_menu_button)
+	result_menu_button.text = "MAIN MENU"
+	result_menu_button.custom_minimum_size = Vector2(170, 66)
+	style_arcade_button(result_menu_button, Color("2c3e50"), Color("1a252f"), 66.0)
 	result_menu_button.pressed.connect(return_to_main_menu)
-	result_panel.add_child(result_menu_button)
-	if bugs_mode or rival_levels:
-		build_bugs_pause_overlay()
+	actions_row.add_child(result_menu_button)
+	build_bugs_pause_overlay()
 
 func update_mobile_layout() -> void:
 	if not is_instance_valid(ui_design):
@@ -976,6 +1043,14 @@ func update_mobile_layout() -> void:
 	ui_design.scale = Vector2.ONE * fit
 	ui_design.position = (available - DESIGN_SIZE * fit) * 0.5
 	ui_design.size = Vector2(maxf(DESIGN_SIZE.x, available.x / fit), maxf(DESIGN_SIZE.y, available.y / fit))
+	if is_instance_valid(bugs_pause_design):
+		bugs_pause_design.scale = Vector2.ONE * fit
+		bugs_pause_design.position = (available - DESIGN_SIZE * fit) * 0.5
+	if is_instance_valid(result_design):
+		result_design.scale = Vector2.ONE * fit
+		result_design.position = (available - DESIGN_SIZE * fit) * 0.5
+	if is_instance_valid(result_panel):
+		result_panel.position = Vector2((DESIGN_SIZE.x - result_panel.size.x) * 0.5, (DESIGN_SIZE.y - result_panel.size.y) * 0.5)
 	position_hud_at_screen_edges()
 	if is_instance_valid(spider) and not intro_reveal_active and not threat_warning_active:
 		update_camera_position()
@@ -994,12 +1069,12 @@ func position_hud_at_screen_edges() -> void:
 		var tools := [timer_button, boost_button, weave_button] if bugs_mode else [cut_button, weave_button, timer_button, stun_button, boost_button]
 		for index in tools.size():
 			var item_button: Button = tools[index]
-			item_button.position = Vector2(right_edge - 130.0, 22.0 + float(index) * (145.0 if bugs_mode else 106.0))
-			if rival_levels:
-				item_button.size = Vector2(100.0, 94.0)
-		bugs_zoom_in_button.position = Vector2(right_edge - 130.0, 622.0 if bugs_mode else 562.0)
-		bugs_zoom_out_button.position = Vector2(right_edge - 130.0, 723.0 if bugs_mode else 663.0)
-		bugs_focus_button.position = Vector2(right_edge - 130.0, 824.0 if bugs_mode else 764.0)
+			if is_instance_valid(item_button):
+				item_button.position = Vector2(right_edge - 130.0, 22.0 + float(index) * (145.0 if bugs_mode else 106.0))
+				if rival_levels:
+					item_button.size = Vector2(100.0, 94.0)
+		if is_instance_valid(bugs_focus_button):
+			bugs_focus_button.position = Vector2(right_edge - 130.0, 622.0 if bugs_mode else 562.0)
 		bugs_pause_button.position = Vector2(right_edge - 130.0, DESIGN_SIZE.y - 132.0)
 		power_toggle_button.position = Vector2(right_edge - (240.0 if powers_expanded else 90.0), (DESIGN_SIZE.y - power_toggle_button.size.y) * 0.5)
 		if is_instance_valid(bugs_pause_panel):
@@ -1071,6 +1146,8 @@ func style_result_button(button: Button, fill: Color) -> void:
 	button.add_theme_color_override("font_pressed_color", Color.WHITE)
 
 func style_bugs_item_button(button: Button) -> void:
+	if button == null:
+		return
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var skin := StyleBoxFlat.new()
 		skin.bg_color = Color(0.075, 0.080, 0.095, 0.96) if state != "disabled" else Color(0.10, 0.11, 0.12, 0.83)
@@ -1082,62 +1159,178 @@ func style_bugs_item_button(button: Button) -> void:
 		button.add_theme_stylebox_override(state, skin)
 
 func build_bugs_pause_overlay() -> void:
+	bugs_pause_layer = CanvasLayer.new()
+	bugs_pause_layer.name = "BugsPauseLayer"
+	bugs_pause_layer.layer = 125
+	bugs_pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	bugs_pause_layer.hide()
+	add_child(bugs_pause_layer)
+
 	bugs_pause_dimmer = ColorRect.new()
 	bugs_pause_dimmer.name = "BugsPauseDimmer"
 	bugs_pause_dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bugs_pause_dimmer.color = Color(0.015, 0.02, 0.025, 0.72)
-	bugs_pause_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bugs_pause_dimmer.color = Color(0.01, 0.05, 0.04, 0.78)
+	bugs_pause_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
 	bugs_pause_dimmer.process_mode = Node.PROCESS_MODE_ALWAYS
-	bugs_pause_dimmer.z_index = 200
-	bugs_pause_dimmer.hide()
-	ui_root.add_child(bugs_pause_dimmer)
-	bugs_pause_panel = PanelContainer.new()
+	bugs_pause_layer.add_child(bugs_pause_dimmer)
+
+	bugs_pause_design = Control.new()
+	bugs_pause_design.name = "BugsPauseDesign"
+	bugs_pause_design.size = DESIGN_SIZE
+	bugs_pause_design.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bugs_pause_design.process_mode = Node.PROCESS_MODE_ALWAYS
+	bugs_pause_layer.add_child(bugs_pause_design)
+
+	var popup_size := Vector2(680, 520)
+	bugs_pause_panel = Control.new()
 	bugs_pause_panel.name = "BugsPausePanel"
-	bugs_pause_panel.size = Vector2(590, 420)
-	bugs_pause_panel.custom_minimum_size = bugs_pause_panel.size
+	bugs_pause_panel.size = popup_size
+	bugs_pause_panel.custom_minimum_size = popup_size
 	bugs_pause_panel.process_mode = Node.PROCESS_MODE_ALWAYS
-	bugs_pause_panel.z_index = 201
+	bugs_pause_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+
+	var card := PanelContainer.new()
+	card.name = "PauseCard"
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.085, 0.095, 0.11, 0.97)
-	panel_style.border_color = Color(0.77, 0.80, 0.70)
-	panel_style.set_border_width_all(5)
-	panel_style.set_corner_radius_all(22)
-	panel_style.set_content_margin_all(30)
-	bugs_pause_panel.add_theme_stylebox_override("panel", panel_style)
-	ui_design.add_child(bugs_pause_panel)
+	panel_style.bg_color = Color(0.07, 0.15, 0.11, 0.98)
+	panel_style.border_color = Color("38b000")
+	panel_style.set_border_width_all(4)
+	panel_style.border_width_bottom = 8
+	panel_style.set_corner_radius_all(24)
+	card.add_theme_stylebox_override("panel", panel_style)
+	bugs_pause_panel.add_child(card)
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_PASS
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_right", 36)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 28)
+	card.add_child(margin)
+
 	var actions := VBoxContainer.new()
-	actions.add_theme_constant_override("separation", 20)
-	bugs_pause_panel.add_child(actions)
-	var title := make_label("PAUSED", 58, Color(1.0, 0.95, 0.78))
-	title.custom_minimum_size.y = 100
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.mouse_filter = Control.MOUSE_FILTER_PASS
+	actions.add_theme_constant_override("separation", 16)
+	margin.add_child(actions)
+
+	var title := Label.new()
+	title.text = "GAME PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", GameFont.title_font())
+	title.add_theme_font_size_override("font_size", 38)
+	title.add_theme_color_override("font_color", Color("ffd166"))
+	title.add_theme_color_override("font_outline_color", Color("0b2b11"))
+	title.add_theme_constant_override("outline_size", 6)
 	actions.add_child(title)
-	var resume_button := Button.new()
-	resume_button.name = "ResumeButton"
-	resume_button.text = "RESUME GAME"
-	resume_button.custom_minimum_size.y = 90
-	resume_button.add_theme_font_override("font", GameFont.display_font())
-	resume_button.add_theme_font_size_override("font_size", 36)
-	style_result_button(resume_button, Color(0.12, 0.39, 0.29))
-	resume_button.pressed.connect(toggle_bugs_pause)
-	actions.add_child(resume_button)
-	var menu_button := Button.new()
-	menu_button.name = "MainMenuButton"
-	menu_button.text = "MAIN MENU"
-	menu_button.custom_minimum_size.y = 90
-	menu_button.add_theme_font_override("font", GameFont.display_font())
-	menu_button.add_theme_font_size_override("font_size", 36)
-	style_result_button(menu_button, Color(0.37, 0.19, 0.17))
-	menu_button.pressed.connect(return_to_main_menu)
-	actions.add_child(menu_button)
-	bugs_pause_panel.hide()
+
+	var sub := Label.new()
+	sub.text = "Take a breath, strategist! The garden web awaits."
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.add_theme_font_size_override("font_size", 20)
+	sub.add_theme_color_override("font_color", Color("d8f3dc"))
+	actions.add_child(sub)
+
+	var make_pause_btn := func(btn_text: String, base_col: Color, dark_col: Color, min_height: float) -> Button:
+		var btn := Button.new()
+		btn.text = btn_text
+		btn.process_mode = Node.PROCESS_MODE_ALWAYS
+		btn.custom_minimum_size = Vector2(460, min_height)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		btn.add_theme_font_override("font", GameFont.title_font())
+		btn.add_theme_font_size_override("font_size", 26)
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.add_theme_color_override("font_outline_color", Color("0b1d12"))
+		btn.add_theme_constant_override("outline_size", 4)
+		var st := StyleBoxFlat.new()
+		st.bg_color = base_col
+		st.border_color = dark_col
+		st.set_border_width_all(3)
+		st.border_width_bottom = 6
+		st.set_corner_radius_all(14)
+		var hv := st.duplicate()
+		hv.bg_color = base_col.lightened(0.12)
+		btn.add_theme_stylebox_override("normal", st)
+		btn.add_theme_stylebox_override("hover", hv)
+		btn.add_theme_stylebox_override("pressed", hv)
+		btn.pivot_offset = Vector2(460 * 0.5, min_height * 0.5)
+		btn.button_down.connect(func():
+			var tw := btn.create_tween()
+			tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			tw.tween_property(btn, "scale", Vector2(0.94, 0.94), 0.06).set_trans(Tween.TRANS_QUAD)
+		)
+		btn.button_up.connect(func():
+			var tw := btn.create_tween()
+			tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			tw.tween_property(btn, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		)
+		return btn
+
+	# 1. RESUME GAME (Green)
+	var resume_btn: Button = make_pause_btn.call("RESUME GAME", Color("2ecc71"), Color("1e824c"), 70.0)
+	resume_btn.name = "ResumeButton"
+	resume_btn.pressed.connect(toggle_bugs_pause)
+	actions.add_child(resume_btn)
+
+	# 2. RESTART LEVEL (Gold)
+	var restart_btn: Button = make_pause_btn.call("RESTART LEVEL", Color("f39c12"), Color("d68910"), 66.0)
+	restart_btn.name = "RestartButton"
+	restart_btn.pressed.connect(func():
+		toggle_bugs_pause()
+		restart()
+	)
+	actions.add_child(restart_btn)
+
+	# 3. MAIN MENU (Rust Red)
+	var menu_btn: Button = make_pause_btn.call("MAIN MENU", Color("c0392b"), Color("962d22"), 66.0)
+	menu_btn.name = "MainMenuButton"
+	menu_btn.pressed.connect(return_to_main_menu)
+	actions.add_child(menu_btn)
+
+	# Red Square Close Button [✖] top-right
+	var close_btn := Button.new()
+	close_btn.name = "ClosePauseButton"
+	close_btn.text = "✖"
+	close_btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	close_btn.position = Vector2(popup_size.x - 22, -18)
+	close_btn.size = Vector2(54, 54)
+	close_btn.custom_minimum_size = close_btn.size
+	close_btn.add_theme_font_size_override("font_size", 26)
+	close_btn.add_theme_color_override("font_color", Color.WHITE)
+	close_btn.add_theme_color_override("font_outline_color", Color("330000"))
+	close_btn.add_theme_constant_override("outline_size", 4)
+	var cs_btn := StyleBoxFlat.new()
+	cs_btn.bg_color = Color("e83b3b")
+	cs_btn.border_color = Color.WHITE
+	cs_btn.set_border_width_all(3)
+	cs_btn.border_width_bottom = 5
+	cs_btn.set_corner_radius_all(12)
+	var cs_hv := cs_btn.duplicate()
+	cs_hv.bg_color = Color("ff5252")
+	close_btn.add_theme_stylebox_override("normal", cs_btn)
+	close_btn.add_theme_stylebox_override("hover", cs_hv)
+	close_btn.add_theme_stylebox_override("pressed", cs_hv)
+	close_btn.pressed.connect(toggle_bugs_pause)
+	bugs_pause_panel.add_child(close_btn)
+
+	bugs_pause_design.add_child(bugs_pause_panel)
 
 func toggle_bugs_pause() -> void:
 	if not (bugs_mode or rival_levels) or finished or escape_focus_bug != null:
 		return
 	bugs_paused = not bugs_paused
-	bugs_pause_dimmer.visible = bugs_paused
-	bugs_pause_panel.visible = bugs_paused
+	if is_instance_valid(bugs_pause_layer):
+		bugs_pause_layer.visible = bugs_paused
+	if bugs_paused:
+		bugs_pause_panel.position = Vector2((DESIGN_SIZE.x - bugs_pause_panel.size.x) * 0.5, (DESIGN_SIZE.y - bugs_pause_panel.size.y) * 0.5)
+		bugs_pause_panel.pivot_offset = bugs_pause_panel.size * 0.5
+		bugs_pause_panel.scale = Vector2.ZERO
+		var tw := bugs_pause_panel.create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.tween_property(bugs_pause_panel, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(walking_audio):
 		walking_audio.stream_paused = bugs_paused
 	if is_instance_valid(rival_walking_audio):
@@ -1160,6 +1353,11 @@ func toggle_bugs_pause() -> void:
 func return_to_main_menu() -> void:
 	bugs_paused = false
 	get_tree().paused = false
+	var ads := get_node("/root/AdsManager")
+	ads.set_gameplay_active(false)
+	ads.show_banner()
+	if is_instance_valid(bugs_pause_layer):
+		bugs_pause_layer.hide()
 	get_node("/root/GameManager").show_scene("res://scenes/daily_challenge.tscn" if daily_mode else "res://scenes/main_menu.tscn")
 
 func _exit_tree() -> void:
@@ -1167,21 +1365,49 @@ func _exit_tree() -> void:
 		get_tree().paused = false
 
 func style_result_action(button: Button) -> void:
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var skin := StyleBoxTexture.new()
-		skin.texture = RESULT_ACTION_TEXTURE
-		skin.modulate_color = Color(1.16, 1.16, 1.08) if state == "hover" else (Color(0.78, 0.86, 0.79) if state == "pressed" else (Color(0.6, 0.6, 0.6) if state == "disabled" else Color.WHITE))
-		button.add_theme_stylebox_override(state, skin)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.add_theme_color_override("font_color", Color(1.0, 0.98, 0.82))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.91, 0.54))
-	button.add_theme_color_override("font_outline_color", Color(0.02, 0.21, 0.13))
-	button.add_theme_constant_override("outline_size", 4)
+	style_arcade_button(button, Color("2ecc71"), Color("1e824c"), 66.0)
+
+func style_arcade_button(btn: Button, base_color: Color, dark_color: Color, min_height := 66.0) -> void:
+	btn.add_theme_font_override("font", GameFont.title_font())
+	btn.add_theme_font_size_override("font_size", 24)
+	btn.add_theme_color_override("font_color", Color.WHITE)
+	btn.add_theme_color_override("font_outline_color", Color("0b1d12"))
+	btn.add_theme_constant_override("outline_size", 4)
+	var st := StyleBoxFlat.new()
+	st.bg_color = base_color
+	st.border_color = dark_color
+	st.set_border_width_all(3)
+	st.border_width_bottom = 6
+	st.set_corner_radius_all(14)
+	var hv := st.duplicate()
+	hv.bg_color = base_color.lightened(0.12)
+	btn.add_theme_stylebox_override("normal", st)
+	btn.add_theme_stylebox_override("hover", hv)
+	btn.add_theme_stylebox_override("pressed", hv)
+	btn.custom_minimum_size.y = min_height
+	wire_button_bounce(btn)
+
+func wire_button_bounce(btn: Button) -> void:
+	btn.pivot_offset = btn.custom_minimum_size * 0.5
+	btn.button_down.connect(func():
+		var tw := btn.create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.tween_property(btn, "scale", Vector2(0.94, 0.94), 0.06).set_trans(Tween.TRANS_QUAD)
+	)
+	btn.button_up.connect(func():
+		var tw := btn.create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
 
 func update_result_reward_ad_button() -> void:
-	if is_instance_valid(result_reward_ad_button):
-		result_reward_ad_button.disabled = not get_node("/root/AdsManager").is_rewarded_ready()
+	if not is_instance_valid(result_reward_ad_button):
+		return
+	var ads := get_node_or_null("/root/AdsManager")
+	var ready: bool = ads != null and ads.is_rewarded_ready()
+	result_reward_ad_button.visible = ready
+	result_reward_ad_button.disabled = not ready
+	result_reward_ad_button.text = "WATCH AD  +5 COINS"
 
 func request_result_reward() -> void:
 	if not finished:
@@ -1189,7 +1415,7 @@ func request_result_reward() -> void:
 	if get_node("/root/AdsManager").show_rewarded_coins():
 		result_note.text = "Finish the ad to earn 5 coins."
 	else:
-		result_note.text = "Rewarded ad is loading."
+		update_result_reward_ad_button()
 
 func on_result_reward_granted(amount: int) -> void:
 	if finished and is_instance_valid(result_note):
@@ -1202,7 +1428,7 @@ func toggle_power_hud() -> void:
 	powers_expanded = not powers_expanded
 	if bugs_mode or rival_levels:
 		bugs_item_rail.visible = powers_expanded
-		var tools := [timer_button, boost_button, weave_button, bugs_zoom_in_button, bugs_zoom_out_button, bugs_focus_button] if bugs_mode else [cut_button, weave_button, timer_button, stun_button, boost_button, bugs_zoom_in_button, bugs_zoom_out_button, bugs_focus_button]
+		var tools := [timer_button, boost_button, weave_button, bugs_focus_button] if bugs_mode else [cut_button, weave_button, timer_button, stun_button, boost_button, bugs_focus_button]
 		for item_button in tools:
 			item_button.visible = powers_expanded
 		power_toggle_icon.texture = POWERS_SHOW_ICON if powers_expanded else POWERS_HIDE_ICON
@@ -1480,7 +1706,7 @@ func add_power_reward_icon(button: Button, power_key: String) -> void:
 	var ad_button := Button.new()
 	ad_button.name = "RewardAdButton"
 	ad_button.text = ""
-	ad_button.tooltip_text = "Watch a rewarded ad for two %s charges" % button.tooltip_text
+	ad_button.tooltip_text = ""
 	ad_button.anchor_left = 0.0
 	ad_button.anchor_right = 1.0
 	ad_button.anchor_top = 0.0
@@ -1533,7 +1759,9 @@ func add_power_reward_icon(button: Button, power_key: String) -> void:
 func set_power_reward_visible(power_key: String, show_reward: bool) -> void:
 	var ad_button := reward_ad_buttons.get(power_key) as Button
 	if is_instance_valid(ad_button):
-		ad_button.visible = show_reward
+		var ads := get_node_or_null("/root/AdsManager")
+		var ready: bool = ads != null and ads.is_rewarded_ready()
+		ad_button.visible = show_reward and ready
 
 func request_power_reward(power_key: String) -> void:
 	if finished or intro_reveal_active or threat_warning_active or shop_open:
@@ -1545,7 +1773,7 @@ func request_power_reward(power_key: String) -> void:
 	if ads.show_rewarded_power(grant_power_reward.bind(power_key)):
 		instruction_label.text = "Game paused for rewarded ad. Earn two %s charges." % power_key
 	else:
-		instruction_label.text = "Rewarded ad is loading. Try again soon."
+		reward_button.visible = false
 
 func grant_power_reward(power_key: String) -> void:
 	if not is_inside_tree() or finished:
@@ -1810,7 +2038,9 @@ func refresh_bugs_weave_options() -> void:
 
 func restart() -> void:
 	result_ad_serial += 1
-	get_node("/root/AdsManager").hide_banner()
+	var ads := get_node("/root/AdsManager")
+	ads.set_gameplay_active(true)
+	ads.hide_banner()
 	panicking_rivals.clear()
 	player_heading = Vector2.ZERO
 	if is_instance_valid(rival):
@@ -1989,12 +2219,7 @@ func restart() -> void:
 		rival.animate_walk(0.0, false)
 	spider.gait_strength = 0.0
 	spider.animate_walk(0.0, false)
-	result_panel.visible = false
-	result_dimmer.visible = false
-	result_panel.scale = Vector2.ONE * 0.8
-	result_panel.modulate = Color.WHITE
-	if result_tween != null and result_tween.is_running():
-		result_tween.kill()
+	hide_result_popup()
 	instruction_label.text = ("Catch the bugs before they escape!" if bugs_mode else ("Meet your rival..." if rival_active else "Explore the web and eat bugs.")) if intro_mode else "Your spider is weaving its web home..."
 	var starts := [39, 40, 45, 46]
 	var sizes := [0.72, 1.12, 1.55, 0.88, 1.30, 1.85]
@@ -4138,27 +4363,15 @@ func finish_match() -> void:
 	instruction_label.text = ("You caught %d of %d bugs!" % [caught_count, bugs_mode_bug_count()] if winner == 1 else bugs_failure_reason) if bugs_mode else (("You won the bug-count battle!" if winner == 1 else "A rival won the bug-count battle!") if rival_count_battle() else (("You reached the bug goal!" if winner == 1 else "The bigger rival caught your spider. Try again!") if intro_mode else "The spider with the most catches wins."))
 	show_result_popup(winner == 1)
 	if winner == 1:
-		award_coins(5, Vector2(-1.0, -1.0), 0.65)
+		award_coins(20, Vector2(-1.0, -1.0), 0.65)
 		play_sound(LEVEL_COMPLETE_SOUND, -3.0)
+		# Anti-Suspension Policy: Interstitials strictly paced (every 3 completed levels, min 120s cooldown, max 10/hr, disabled on Level 1)
+		get_node("/root/AdsManager").on_level_completed(intro_level if intro_mode else 2)
 	else:
 		play_sound(LEVEL_FAIL_SOUND, -3.0)
 	get_node("/root/AdsManager").show_banner()
-	result_ad_serial += 1
-	show_result_interstitial_after_reveal(result_ad_serial)
 
-func show_result_interstitial_after_reveal(serial: int) -> void:
-	await get_tree().create_timer(2.5).timeout
-	var ads := get_node("/root/AdsManager")
-	for attempt in 17:
-		if not is_inside_tree() or not finished or serial != result_ad_serial or not result_panel.visible:
-			return
-		if ads.is_interstitial_ready():
-			ads.show_result_interstitial()
-			return
-		if ads.plugin == null or get_node("/root/BillingManager").remove_ads_owned:
-			return
-		if attempt < 16:
-			await get_tree().create_timer(0.5).timeout
+
 
 func show_result_popup(success: bool) -> void:
 	if result_tween != null and result_tween.is_running():
@@ -4167,49 +4380,78 @@ func show_result_popup(success: bool) -> void:
 		if star_tween.is_running():
 			star_tween.kill()
 	star_reveal_tweens.clear()
-	result_panel.texture = RESULT_VICTORY if success else RESULT_FAILURE
+
+	# Dynamic Theme (Emerald arcade for victory, Crimson arcade for failure)
+	var cs := StyleBoxFlat.new()
+	if success:
+		cs.bg_color = Color(0.07, 0.15, 0.11, 0.98)
+		cs.border_color = Color("2ecc71")
+	else:
+		cs.bg_color = Color(0.12, 0.08, 0.09, 0.98)
+		cs.border_color = Color("e74c3c")
+	cs.set_border_width_all(4)
+	cs.border_width_bottom = 8
+	cs.set_corner_radius_all(24)
+	result_card.add_theme_stylebox_override("panel", cs)
+
 	result_level.text = "DAILY CHALLENGE" if daily_mode else ("LEVEL %d" % intro_level if intro_mode else "THE WEB TRAP")
 	result_title.text = ("DAILY COMPLETE!" if success else "DAILY FAILED!") if daily_mode else (("LEVEL COMPLETE!" if success else ("LEVEL FAILED" if bugs_mode else "GAME OVER")) if intro_mode else ("YOU WIN!" if success else ("LEVEL FAILED" if winner == 2 else "DRAW!")))
-	result_title.add_theme_color_override("font_color", Color(0.23, 0.34, 0.11) if success else Color(0.56, 0.13, 0.08))
-	result_reward.text = "+5 COINS" if success else "NO COINS"
+	result_title.add_theme_color_override("font_color", Color("ffd166") if success else Color("ff6b6b"))
+	result_title.add_theme_color_override("font_outline_color", Color("0b2b11") if success else Color("330000"))
+
+	result_reward.text = "+20 COINS" if success else "NO COINS EARNED"
+	result_coin_icon.visible = success
+	var rw_style := StyleBoxFlat.new()
+	rw_style.set_corner_radius_all(14)
+	if success:
+		rw_style.bg_color = Color(0.05, 0.18, 0.11, 0.92)
+		rw_style.border_color = Color("2ecc71")
+		rw_style.set_border_width_all(2)
+		result_reward.add_theme_color_override("font_color", Color("ffd166"))
+	else:
+		rw_style.bg_color = Color(0.16, 0.08, 0.10, 0.92)
+		rw_style.border_color = Color(0.38, 0.14, 0.17)
+		rw_style.set_border_width_all(2)
+		result_reward.add_theme_color_override("font_color", Color(0.72, 0.58, 0.60))
+	result_reward_badge.add_theme_stylebox_override("panel", rw_style)
+
 	result_note.text = ("Caught: %d / %d  Escaped: %d" % [caught_count, bugs_mode_bug_count(), escaped_count]) if bugs_mode else (("You: %d  Top rival: %d  Goal: %d" % [caught_count, highest_rival_bug_count(), intro_goal()]) if rival_count_battle() else (("Bug count: %d / %d" % [caught_count, intro_goal()]) if intro_mode else "You: %d   Rival: %d   Escaped: %d" % [caught_count, rival_caught_count, escaped_count]))
 	update_result_reward_ad_button()
-	var earned_stars := bugs_mode_star_count() if bugs_mode else (3 if success else 0)
-	for index in result_stars.get_child_count():
-		var star := result_stars.get_child(index).get_child(0)
-		star.modulate = Color(1.0, 1.0, 1.0, 0.0) if index < earned_stars else Color(0.24, 0.24, 0.24, 0.28)
-		star.scale = Vector2.ZERO if index < earned_stars else Vector2.ONE
-		if index < earned_stars:
-			var star_tween := create_tween()
-			star_tween.tween_interval(0.38 + float(index) * 0.18)
-			if index == 0:
-				star_tween.tween_callback(play_sound.bind(STAR_SOUND, -4.0))
-			star_tween.tween_property(star, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			star_tween.parallel().tween_property(star, "modulate:a", 1.0, 0.25)
-			star_reveal_tweens.append(star_tween)
-	retry_button.visible = true
-	if intro_mode and next_button != null:
-		next_button.visible = success
-	var three_actions := intro_mode and next_button != null and next_button.visible
-	retry_button.position = Vector2(185, 870) if three_actions else Vector2(285, 870)
-	result_menu_button.position = Vector2(565, 870) if three_actions else Vector2(465, 870)
+
+	if is_instance_valid(next_button):
+		next_button.visible = success and intro_mode and not daily_mode
+	if success:
+		retry_button.text = "RETRY"
+		retry_button.custom_minimum_size = Vector2(150, 66)
+		result_menu_button.text = "MAIN MENU"
+		result_menu_button.custom_minimum_size = Vector2(170, 66)
+	else:
+		retry_button.text = "TRY AGAIN"
+		retry_button.custom_minimum_size = Vector2(240, 66)
+		result_menu_button.text = "MAIN MENU"
+		result_menu_button.custom_minimum_size = Vector2(200, 66)
+
+	result_layer.show()
 	result_dimmer.visible = true
 	result_dimmer.modulate.a = 0.0
 	result_panel.visible = true
-	result_panel.modulate.a = 0.0
-	result_panel.scale = Vector2(0.42, 0.42)
-	result_panel.rotation = deg_to_rad(-3.0)
+	result_panel.scale = Vector2.ZERO
+	result_panel.position = Vector2((DESIGN_SIZE.x - result_panel.size.x) * 0.5, (DESIGN_SIZE.y - result_panel.size.y) * 0.5)
+
 	result_tween = create_tween().set_parallel(true)
-	result_tween.tween_property(result_dimmer, "modulate:a", 1.0, 0.24)
-	result_tween.tween_property(result_panel, "modulate:a", 1.0, 0.26)
-	result_tween.tween_property(result_panel, "scale", Vector2.ONE * 0.8, 0.48).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	result_tween.tween_property(result_panel, "rotation", 0.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	result_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	result_tween.tween_property(result_dimmer, "modulate:a", 1.0, 0.22)
+	result_tween.tween_property(result_panel, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func hide_result_popup() -> void:
 	if result_tween != null and result_tween.is_running():
 		result_tween.kill()
-	result_panel.hide()
-	result_dimmer.hide()
+	if is_instance_valid(result_layer):
+		result_layer.hide()
+	if is_instance_valid(result_panel):
+		result_panel.hide()
+	if is_instance_valid(result_dimmer):
+		result_dimmer.hide()
 
 func update_status() -> void:
 	status_label.text = "%d:%d" % [caught_count, highest_rival_bug_count()] if rival_count_battle() else "%d/%d" % [caught_count, intro_goal() if intro_mode else BUG_COUNT]
@@ -4338,7 +4580,7 @@ func _draw() -> void:
 	if intro_mode and not bugs_mode:
 		draw_rect(hunt_bounds(), Color(0.48, 0.92, 1.0, 0.68), false, 6.0, true)
 	var outer := PackedVector2Array()
-	if not intro_mode:
+	if not intro_mode and web_points.size() >= 97:
 		for i in 12:
 			outer.append(web_points[85 + i])
 		draw_colored_polygon(outer, Color(0.24, 0.65, 0.92, 0.035 * web_progress))

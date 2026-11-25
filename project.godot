@@ -26,6 +26,7 @@ DailyChallenge="*res://scripts/daily_challenge.gd"
 AppSettings="*res://scripts/app_settings.gd"
 AdsManager="*res://scripts/ads_manager.gd"
 BillingManager="*res://scripts/billing_manager.gd"
+PopupManager="*res://scripts/ui/popup_manager.gd"
 
 [display]
 
