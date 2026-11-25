@@ -1,4 +1,5 @@
 # User exclusions: no assets, no json, no keystore files
+export_credentials.cfg
 assets/
 **/*.json
 *.json
