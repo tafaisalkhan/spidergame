@@ -8,12 +8,14 @@ signal in_app_update_downloaded()
 
 const TEST_IDS := "res://config/admob_test.cfg"
 const SECRET_IDS := "res://admob_secrets.cfg"
-const REWARDED_COINS := 5
+const REWARDED_COINS := 50
 const PLAY_STORE_URL := "https://play.google.com/store/apps/details?id=com.spidergame.rival"
 
 # --- AdMob Anti-Suspension Policy Constants (Strictly Follows ADMOB_POLICY_STANDARD.md) ---
 const INTERSTITIAL_EVERY_N_LEVELS := 3
 const MIN_INTERSTITIAL_INTERVAL_SEC := 120.0
+const MIN_SESSION_SECONDS_BEFORE_INTERSTITIAL := 60.0
+const INTERSTITIAL_COOLDOWN_AFTER_REWARDED_SEC := 90.0
 const MAX_INTERSTITIALS_PER_HOUR := 10
 const ROLLING_HOUR_SEC := 3600.0
 
@@ -31,12 +33,15 @@ var no_fill_this_launch := false
 
 # --- Runtime Pacing State ---
 var levels_since_interstitial := 0
+var session_start_unix_sec := 0.0
 var last_interstitial_unix_sec := -999999.0
+var last_rewarded_unix_sec := -999999.0
 var interstitial_timestamps_sec: Array[float] = []
 var gameplay_active := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	session_start_unix_sec = Time.get_unix_time_from_system()
 	var ids := ConfigFile.new()
 	var cfg_path := SECRET_IDS if ResourceLoader.exists(SECRET_IDS) else TEST_IDS
 	if ids.load(cfg_path) != OK:
@@ -71,7 +76,12 @@ func is_ad_free() -> bool:
 	if not is_inside_tree():
 		return false
 	var billing := get_node_or_null("/root/BillingManager")
-	return billing != null and billing.remove_ads_owned
+	if billing != null and billing.remove_ads_owned:
+		return true
+	var settings := get_node_or_null("/root/AppSettings")
+	if settings != null and settings.has_method("is_streak_ad_free_active") and settings.is_streak_ad_free_active():
+		return true
+	return false
 
 func set_gameplay_active(active: bool) -> void:
 	gameplay_active = active
@@ -109,8 +119,12 @@ func can_show_interstitial_now() -> bool:
 	if is_ad_free() or gameplay_active or not is_interstitial_ready():
 		return false
 	var now_sec := Time.get_unix_time_from_system()
+	if (now_sec - session_start_unix_sec) < MIN_SESSION_SECONDS_BEFORE_INTERSTITIAL:
+		return false
 	# Policy Rule: Minimum 120 seconds between interstitials
 	if (now_sec - last_interstitial_unix_sec) < MIN_INTERSTITIAL_INTERVAL_SEC:
+		return false
+	if (now_sec - last_rewarded_unix_sec) < INTERSTITIAL_COOLDOWN_AFTER_REWARDED_SEC:
 		return false
 	# Policy Rule: Maximum 10 interstitials per hour
 	_prune_hourly_interstitial_log(now_sec)

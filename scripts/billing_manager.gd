@@ -100,10 +100,10 @@ func _on_item_purchased(sku: String) -> void:
 	if sku == PRODUCT_ID:
 		_on_remove_ads_owned()
 	elif sku == COFFEE_PRODUCT_ID:
-		var gm := get_node_or_null("/root/GameManager")
-		if gm and gm.has_method("add_coins"):
-			gm.add_coins(100)
-		coin_purchase_changed.emit(COFFEE_PRODUCT_ID, 100)
+		var settings := get_node_or_null("/root/AppSettings")
+		if settings and settings.has_method("mark_coffee_purchased"):
+			settings.mark_coffee_purchased()
+		coin_purchase_changed.emit(COFFEE_PRODUCT_ID, 0)
 	elif COIN_PACKS.has(sku):
 		var amount: int = COIN_PACKS[sku]["coins"]
 		var gm := get_node_or_null("/root/GameManager")

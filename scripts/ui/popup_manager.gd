@@ -135,18 +135,28 @@ func show_no_ads_today_popup(parent: Node) -> void:
 func show_home_support_popup(parent: Node, action_idx: int = -1) -> void:
 	if support_popup_shown_this_session:
 		return
-	support_popup_shown_this_session = true
-
+	var settings := _get_autoload("AppSettings")
+	var rated: bool = settings != null and settings.has_method("is_app_rated") and settings.is_app_rated()
+	var coffee_done: bool = settings != null and settings.has_method("is_coffee_purchased") and settings.is_coffee_purchased()
 	var ads := _get_autoload("AdsManager")
-	var is_no_ads: bool = ads != null and ads.no_fill_this_launch
+	var is_no_ads: bool = ads != null and (ads.no_fill_this_launch or ads.is_ad_free())
 
-	# Pick random popup (0: Rate, 1: Share, 2: Coffee, 3: No Ads Today) or specific action_idx
 	var pick := action_idx
 	if pick < 0 or pick > 3:
-		if is_no_ads and (randi() % 4 == 3):
-			pick = 3
-		else:
-			pick = randi() % 3
+		var choices: Array[int] = []
+		if not rated:
+			choices.append(0)
+		choices.append(1)
+		if not coffee_done:
+			choices.append(2)
+		if is_no_ads:
+			choices.append(3)
+		if choices.is_empty():
+			return
+		pick = choices[randi() % choices.size()]
+	elif (pick == 0 and rated) or (pick == 2 and coffee_done):
+		return
+	support_popup_shown_this_session = true
 
 	var layer := CanvasLayer.new()
 	layer.layer = 150
