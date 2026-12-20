@@ -486,11 +486,14 @@ func show_daily_reward_popup(parent: Node) -> void:
 	# Claim / Status Button
 	var claim_btn := _action_button("CLAIM TODAY'S REWARD" if can_claim else "COME BACK TOMORROW", Color("2ecc71") if can_claim else Color("7f8c8d"), Color("27ae60"))
 	claim_btn.disabled = not can_claim
+	var ad_2x_btn: Button = null
 	claim_btn.pressed.connect(func():
 		if can_claim:
 			_claim_daily_reward(current_day)
 			claim_btn.disabled = true
 			claim_btn.text = "REWARD CLAIMED! ✓"
+			if is_instance_valid(ad_2x_btn):
+				ad_2x_btn.visible = false
 			var gm := _get_autoload("GameManager")
 			if gm:
 				gm.add_coins(DAILY_REWARDS[current_day - 1]["coins"])
@@ -499,6 +502,27 @@ func show_daily_reward_popup(parent: Node) -> void:
 					gm.save_progress()
 	)
 	content.add_child(claim_btn)
+
+	var ads := _get_autoload("AdsManager")
+	if can_claim and ads != null and ads.has_method("is_rewarded_ready") and ads.is_rewarded_ready():
+		var base_coins: int = DAILY_REWARDS[current_day - 1]["coins"]
+		ad_2x_btn = _action_button("WATCH AD · 2× COINS (%d)" % (base_coins * 2), Color("f39c12"), Color("d35400"))
+		ad_2x_btn.pressed.connect(func():
+			if ads.has_method("show_rewarded_power"):
+				ads.show_rewarded_power(func():
+					_claim_daily_reward(current_day)
+					claim_btn.disabled = true
+					claim_btn.text = "2× REWARD CLAIMED! ✓"
+					ad_2x_btn.visible = false
+					var gm := _get_autoload("GameManager")
+					if gm:
+						gm.add_coins(base_coins * 2)
+						if current_day == 7:
+							gm.power_stock["weave"] += 2
+							gm.save_progress()
+				)
+		)
+		content.add_child(ad_2x_btn)
 
 	var close_btn := make_red_close_button(Vector2(root_popup.size.x - 24, -20))
 	close_btn.pressed.connect(func():

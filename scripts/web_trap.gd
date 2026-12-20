@@ -650,26 +650,27 @@ func build_scene() -> void:
 	camera.position_smoothing_speed = 5.0
 	add_child(camera)
 	camera.make_current()
-	var columns := [-1080.0, 0.0, 1080.0]
-	var rows := [-960.0, 960.0, 2880.0] if intro_mode else [-960.0, 960.0]
+	var uniform_scale := maxf(1080.0 / float(GARDEN.get_width()), 1920.0 / float(GARDEN.get_height()))
+	var tile_w := float(GARDEN.get_width()) * uniform_scale
+	var tile_h := float(GARDEN.get_height()) * uniform_scale
+	var extra_pad := maxf(get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y)
+	var bg_bounds := (hunt_bounds() if (bugs_mode or rival_levels) else Rect2(-tile_w, -tile_h, tile_w * 3.0, tile_h * 3.0)).grow(extra_pad)
 	var dark_garden: ShaderMaterial = null
 	if bugs_mode or rival_levels:
-		columns.clear()
-		rows.clear()
-		var backdrop_bounds := hunt_bounds().grow(get_viewport().get_visible_rect().size.x)
-		for column_index in range(floori(backdrop_bounds.position.x / 1080.0), floori(backdrop_bounds.end.x / 1080.0) + 1):
-			columns.append(float(column_index) * 1080.0)
-		for row_index in range(floori(backdrop_bounds.position.y / 1920.0), floori(backdrop_bounds.end.y / 1920.0) + 1):
-			rows.append(960.0 + float(row_index) * 1920.0)
-		if bugs_mode or rival_levels:
-			dark_garden = ShaderMaterial.new()
-			dark_garden.shader = DARK_GARDEN_SHADER
-	for row_y in rows:
-		for column_x in columns:
+		dark_garden = ShaderMaterial.new()
+		dark_garden.shader = DARK_GARDEN_SHADER
+	var start_col := floori(bg_bounds.position.x / tile_w)
+	var end_col := ceili(bg_bounds.end.x / tile_w)
+	var start_row := floori(bg_bounds.position.y / tile_h)
+	var end_row := ceili(bg_bounds.end.y / tile_h)
+	for row_idx in range(start_row, end_row + 1):
+		for col_idx in range(start_col, end_col + 1):
 			var background := Sprite2D.new()
 			background.texture = GARDEN
-			background.position = Vector2(540.0 + column_x, row_y)
-			background.scale = Vector2(1080.0 / GARDEN.get_width(), 1920.0 / GARDEN.get_height())
+			background.position = Vector2(col_idx * tile_w + tile_w * 0.5, row_idx * tile_h + tile_h * 0.5)
+			background.scale = Vector2(uniform_scale, uniform_scale)
+			background.flip_h = (absi(col_idx) % 2) == 1
+			background.flip_v = (absi(row_idx) % 2) == 1
 			background.z_index = -10
 			if bugs_mode or rival_levels:
 				background.material = dark_garden
@@ -2681,7 +2682,7 @@ func _process(delta: float) -> void:
 			var red_distance: float = rival.position.distance_to(bug.position) if rival_active else INF
 			var blue_ready := player_active and player_eat_remaining <= 0.0 and player_rival_eat_remaining <= 0.0 and player_stun_remaining <= 0.0 and blue_distance <= player_catch_radius()
 			var red_ready := rival_eat_remaining <= 0.0 and rival_stun_remaining <= 0.0 and red_distance <= 72.0
-			if intro_mode and not blue_ready and not red_ready:
+			if not blue_ready and not red_ready:
 				for hunter in extra_rivals:
 					if hunter.active and hunter.eating_remaining <= 0.0 and hunter.stun_remaining <= 0.0 and hunter.spider.position.distance_to(bug.position) <= 72.0:
 						extra_rival_catch_bug(hunter, bug)
@@ -2762,13 +2763,13 @@ func _physics_process(delta: float) -> void:
 	if threat_warning_active:
 		set_rival_walking_sound(false)
 		return
+	for hunter in extra_rivals:
+		if hunter.active and hunter.eating_remaining <= 0.0 and hunter.stun_remaining <= 0.0:
+			var hunter_before_move := hunter.spider.position
+			move_extra_rival(hunter, delta)
+			rival_moving = rival_moving or hunter.spider.position.distance_squared_to(hunter_before_move) > 0.25
+	set_rival_walking_sound(rival_moving)
 	if intro_mode:
-		for hunter in extra_rivals:
-			if hunter.active and hunter.eating_remaining <= 0.0 and hunter.stun_remaining <= 0.0:
-				var hunter_before_move := hunter.spider.position
-				move_extra_rival(hunter, delta)
-				rival_moving = rival_moving or hunter.spider.position.distance_squared_to(hunter_before_move) > 0.25
-		set_rival_walking_sound(rival_moving)
 		resolve_rival_duels()
 		if threat_warning_active:
 			return
