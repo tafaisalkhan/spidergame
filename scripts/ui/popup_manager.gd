@@ -220,7 +220,7 @@ func show_home_support_popup(parent: Node, action_idx: int = -1) -> void:
 		mbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		mbl.add_theme_font_override("font", GameFont.title_font())
-		mbl.add_theme_font_size_override("font_size", 18)
+		mbl.add_theme_font_size_override("font_size", 26)
 		mbl.add_theme_color_override("font_color", Color("0a3517"))
 		mint_badge.add_child(mbl)
 		content.add_child(mint_badge)
@@ -329,7 +329,7 @@ func show_home_support_popup(parent: Node, action_idx: int = -1) -> void:
 	desc.text = descs[pick]
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 22)
+	desc.add_theme_font_size_override("font_size", 28)
 	desc.add_theme_color_override("font_color", Color("d8f3dc"))
 	content.add_child(desc)
 
@@ -463,7 +463,7 @@ func show_daily_reward_popup(parent: Node) -> void:
 		d_title.text = "DAY %d" % day_idx
 		d_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		d_title.add_theme_font_override("font", GameFont.title_font())
-		d_title.add_theme_font_size_override("font_size", 18)
+		d_title.add_theme_font_size_override("font_size", 24)
 		d_title.add_theme_color_override("font_color", Color("ffd166") if is_today else Color.WHITE)
 		d_box.add_child(d_title)
 
@@ -477,7 +477,7 @@ func show_daily_reward_popup(parent: Node) -> void:
 		var r_label := Label.new()
 		r_label.text = "✔" if is_past else DAILY_REWARDS[i]["label"]
 		r_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		r_label.add_theme_font_size_override("font_size", 24 if is_past else 14)
+		r_label.add_theme_font_size_override("font_size", 28 if is_past else 22)
 		r_label.add_theme_color_override("font_color", Color("2ecc71") if is_past else Color("f1faee"))
 		d_box.add_child(r_label)
 
@@ -639,14 +639,14 @@ func show_upgrades_popup(parent: Node) -> void:
 		var p_title := Label.new()
 		p_title.text = POWER_TITLES[key]
 		p_title.add_theme_font_override("font", GameFont.title_font())
-		p_title.add_theme_font_size_override("font_size", 22)
+		p_title.add_theme_font_size_override("font_size", 28)
 		p_title.add_theme_color_override("font_color", Color("ffd166"))
 		mid_vbox.add_child(p_title)
 
 		var p_desc := Label.new()
 		p_desc.text = POWER_DESCS[key]
 		p_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		p_desc.add_theme_font_size_override("font_size", 16)
+		p_desc.add_theme_font_size_override("font_size", 23)
 		p_desc.add_theme_color_override("font_color", Color("d8f3dc"))
 		mid_vbox.add_child(p_desc)
 
@@ -656,7 +656,7 @@ func show_upgrades_popup(parent: Node) -> void:
 		buy_btn.text = "5 COINS\nOWNED: %d" % stock
 		buy_btn.custom_minimum_size = Vector2(165, 72)
 		buy_btn.add_theme_font_override("font", GameFont.title_font())
-		buy_btn.add_theme_font_size_override("font_size", 16)
+		buy_btn.add_theme_font_size_override("font_size", 24)
 		buy_btn.add_theme_color_override("font_color", Color.WHITE)
 		var b_st := StyleBoxFlat.new()
 		b_st.bg_color = Color("2ecc71")
@@ -779,7 +779,7 @@ func show_in_app_update_popup(parent: Node, is_downloaded: bool = false) -> void
 	desc.text = "A new version of Spider Territory has finished downloading!\nRestart now to enjoy the latest levels, balance updates & improvements." if is_downloaded else "A fresh version of Spider Territory is available on Google Play!\nUpdate now for brand new levels, bug fixes & smoother gameplay."
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 22)
+	desc.add_theme_font_size_override("font_size", 28)
 	desc.add_theme_color_override("font_color", Color("d8f3dc"))
 	content.add_child(desc)
 
@@ -822,7 +822,7 @@ func _action_button(text: String, bg_color: Color, border_color: Color) -> Butto
 	btn.custom_minimum_size = Vector2(700, 72)
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn.add_theme_font_override("font", GameFont.title_font())
-	btn.add_theme_font_size_override("font_size", 24)
+	btn.add_theme_font_size_override("font_size", 28)
 	btn.add_theme_color_override("font_color", Color.WHITE)
 	btn.add_theme_color_override("font_outline_color", Color("0b2b11"))
 	btn.add_theme_constant_override("outline_size", 5)
