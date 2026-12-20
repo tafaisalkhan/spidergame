@@ -926,7 +926,7 @@ func build_scene() -> void:
 	result_level = Label.new()
 	result_level.text = "LEVEL %d" % intro_level
 	result_level.add_theme_font_override("font", GameFont.title_font())
-	result_level.add_theme_font_size_override("font_size", 20)
+	result_level.add_theme_font_size_override("font_size", 25)
 	result_level.add_theme_color_override("font_color", Color("ffd166"))
 	pill_panel.add_child(result_level)
 
@@ -950,7 +950,7 @@ func build_scene() -> void:
 	result_note.text = "You caught every trapped bug."
 	result_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result_note.add_theme_font_size_override("font_size", 20)
+	result_note.add_theme_font_size_override("font_size", 25)
 	result_note.add_theme_color_override("font_color", Color("d8f3dc"))
 	col.add_child(result_note)
 
@@ -1231,7 +1231,7 @@ func build_bugs_pause_overlay() -> void:
 	sub.text = "Take a breath, strategist! The garden web awaits."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 20)
+	sub.add_theme_font_size_override("font_size", 25)
 	sub.add_theme_color_override("font_color", Color("d8f3dc"))
 	actions.add_child(sub)
 
@@ -2773,11 +2773,11 @@ func _physics_process(delta: float) -> void:
 		resolve_rival_duels()
 		if threat_warning_active:
 			return
-		for actor in all_active_rivals():
-			if player_rival_eat_remaining > 0.0:
-				break
-			if player_active and spider.position.distance_to(actor.position) <= SPIDER_SEPARATION + 18.0:
-				resolve_player_rival_collision(actor)
+	for actor in all_active_rivals():
+		if player_rival_eat_remaining > 0.0:
+			break
+		if player_active and spider.position.distance_to(actor.position) <= SPIDER_SEPARATION + 18.0:
+			resolve_player_rival_collision(actor)
 	update_camera_position()
 
 func update_camera_position() -> void:
