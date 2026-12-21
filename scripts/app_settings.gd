@@ -72,8 +72,10 @@ func mark_coffee_purchased() -> void:
 	coffee_purchased = true
 	save_settings()
 
+var streak_ad_free_this_session: bool = false
+
 func is_streak_ad_free_active() -> bool:
-	return ad_free_until_unix > int(Time.get_unix_time_from_system())
+	return streak_ad_free_this_session
 
 func consume_streak_ad_free_notice() -> bool:
 	if not pending_streak_ad_free_notice:
@@ -98,8 +100,7 @@ func record_app_open_streak() -> bool:
 	last_open_date = today
 	open_streak_days = streak
 	if open_streak_days >= 4:
-		var now_unix := int(Time.get_unix_time_from_system())
-		ad_free_until_unix = maxi(ad_free_until_unix, now_unix) + 86400
+		streak_ad_free_this_session = true
 		open_streak_days = 0
 		pending_streak_ad_free_notice = true
 	save_settings()

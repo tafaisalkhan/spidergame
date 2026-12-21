@@ -305,9 +305,21 @@ func _process(delta: float) -> void:
 		if level >= 2:
 			update_homes(delta)
 			check_web_level_completion()
-		if level == 4 and is_instance_valid(enemy):
-			for bug in bugs:
-				bug.try_catch(enemy)
+		if level == 4:
+			for node in get_tree().get_nodes_in_group("enemy_spiders"):
+				var rival := node as Spider
+				if rival == null or not is_instance_valid(rival):
+					continue
+				for bug in bugs:
+					bug.try_catch(rival)
+				if player.position.distance_to(rival.position) < 72.0:
+					rival.queue_free()
+					if is_instance_valid(enemy_ai) and enemy_ai.spider == rival:
+						enemy_ai.queue_free()
+						enemy_ai = null
+					silk += 25
+					update_hud()
+					instruction_label.text = "Rival spider eaten! +25 silk"
 		if level == 1 and step == 2 and not constructing and player.position.distance_to(HOME_POSITION) < 125.0:
 			build_button.visible = true
 			instruction_label.text = "Tap BUILD HOME to make your nest!"
@@ -762,7 +774,7 @@ func setup_enemy() -> void:
 	red_graph.configure(red_points, PLAY_BOUNDS.size.x * PLAY_BOUNDS.size.y)
 	enemy = SpiderScript.new()
 	enemy.name = "RedSpider"
-	enemy.position = Vector2(870, 1280)
+	enemy.position = red_points[0]
 	enemy.bounds = PLAY_BOUNDS
 	enemy.speed = 205.0
 	enemy.setup(RED_SPIDER, 2)
