@@ -42,14 +42,19 @@ var gameplay_active := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	session_start_unix_sec = Time.get_unix_time_from_system()
-	var ids := ConfigFile.new()
-	var cfg_path := SECRET_IDS if ResourceLoader.exists(SECRET_IDS) else TEST_IDS
-	if ids.load(cfg_path) != OK:
-		no_fill_this_launch = true
-		return
-	banner_id = str(ids.get_value("android", "banner_unit_id", ""))
-	interstitial_id = str(ids.get_value("android", "interstitial_unit_id", ""))
-	rewarded_id = str(ids.get_value("android", "rewarded_unit_id", ""))
+	if ResourceLoader.exists("res://admob_secrets.gd"):
+		var secrets = load("res://admob_secrets.gd")
+		if secrets != null:
+			banner_id = str(secrets.BANNER_AD_ID)
+			interstitial_id = str(secrets.INTERSTITIAL_AD_ID)
+			rewarded_id = str(secrets.REWARDED_AD_ID)
+	if banner_id.is_empty() or interstitial_id.is_empty() or rewarded_id.is_empty():
+		var ids := ConfigFile.new()
+		var cfg_path := SECRET_IDS if ResourceLoader.exists(SECRET_IDS) else TEST_IDS
+		if ids.load(cfg_path) == OK:
+			banner_id = str(ids.get_value("android", "banner_unit_id", ""))
+			interstitial_id = str(ids.get_value("android", "interstitial_unit_id", ""))
+			rewarded_id = str(ids.get_value("android", "rewarded_unit_id", ""))
 	if banner_id.begins_with("ca-app-pub-3940256099942544") or banner_id.is_empty():
 		no_fill_this_launch = true
 
