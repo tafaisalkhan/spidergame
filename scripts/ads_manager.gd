@@ -42,7 +42,11 @@ var gameplay_active := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	session_start_unix_sec = Time.get_unix_time_from_system()
-	if ResourceLoader.exists("res://admob_secrets.gd"):
+	if OS.is_debug_build():
+		banner_id = "ca-app-pub-3940256099942544/6300978111"
+		interstitial_id = "ca-app-pub-3940256099942544/1033173712"
+		rewarded_id = "ca-app-pub-3940256099942544/5224354917"
+	elif ResourceLoader.exists("res://admob_secrets.gd"):
 		var secrets = load("res://admob_secrets.gd")
 		if secrets != null:
 			banner_id = str(secrets.BANNER_AD_ID)
